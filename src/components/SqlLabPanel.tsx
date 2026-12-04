@@ -1,188 +1,40 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import { Play, Download, RotateCcw, Database, AlertCircle, CheckCircle2, ChevronDown, ChevronUp } from "lucide-react";
+import { useState, useCallback, useMemo, useRef } from "react";
+import {
+  Play,
+  Download,
+  Trash2,
+  Database,
+  Table2,
+  Eye,
+  ChevronRight,
+  ChevronDown,
+  AlertCircle,
+  CheckCircle2,
+  Search,
+} from "lucide-react";
+import { AppShell } from "./AppShell";
+import { SimulationConfig } from "@/lib/types";
 
-interface SqlPreset {
-  id: string;
-  title: string;
-  question: string;
-  sql: string;
+export interface SchemaColumnInfo {
+  column: string;
+  type: string;
 }
 
-const SQL_PRESETS: SqlPreset[] = [
-  {
-    id: "pnl_divergence",
-    title: "1. Revenue vs. Net Profit Divergence",
-    question: "Why can daily net profit stay tight even as daily revenue scales?",
-    sql: `SELECT
-  sim_day,
-  sim_date,
-  total_orders,
-  net_revenue,
-  gross_profit,
-  waste_cost,
-  operating_expenses,
-  net_profit,
-  ROUND(waste_cost / NULLIF(net_revenue, 0) * 100, 1) AS waste_pct_of_rev,
-  ROUND(operating_expenses / NULLIF(net_revenue, 0) * 100, 1) AS opex_pct_of_rev
-FROM public.fact_daily_pnl
-ORDER BY sim_day DESC
-LIMIT 30;`,
-  },
-  {
-    id: "waste_drivers",
-    title: "2. Perishable Waste Root-Cause",
-    question: "Which ingredients drive the highest spoilage cost and waste?",
-    sql: `SELECT
-  ingredient_sku,
-  ingredient_name,
-  unit,
-  COUNT(*) AS spoilage_events,
-  ROUND(ABS(SUM(quantity_delta)), 2) AS total_qty_wasted,
-  ROUND(ABS(SUM(total_cost_impact)), 2) AS total_waste_cost_usd
-FROM public.fact_inventory_movements
-WHERE movement_type = 'spoilage_waste'
-GROUP BY ingredient_sku, ingredient_name, unit
-ORDER BY total_waste_cost_usd DESC;`,
-  },
-  {
-    id: "promo_roi",
-    title: "3. Promotion Incrementality & ROI",
-    question: "Which marketing campaigns generated true positive incremental ROI?",
-    sql: `SELECT
-  promo_code,
-  promo_name,
-  promo_type,
-  SUM(impressions) AS total_impressions,
-  SUM(redemptions) AS total_redemptions,
-  ROUND(SUM(redemptions)::numeric / NULLIF(SUM(impressions), 0) * 100, 2) AS ctr_pct,
-  ROUND(SUM(total_campaign_cost), 2) AS all_in_cost,
-  ROUND(SUM(incremental_revenue), 2) AS incremental_revenue,
-  ROUND((SUM(incremental_revenue) - SUM(total_campaign_cost)) / NULLIF(SUM(total_campaign_cost), 0) * 100, 1) AS net_roi_pct
-FROM public.fact_marketing
-GROUP BY promo_code, promo_name, promo_type
-ORDER BY net_roi_pct DESC;`,
-  },
-  {
-    id: "product_margin",
-    title: "4. Product Contribution Margin Ranking",
-    question: "Which menu items contribute the highest total gross profit?",
-    sql: `SELECT
-  p.product_name,
-  p.category,
-  p.selling_price,
-  p.unit_cogs,
-  p.unit_contribution_margin,
-  p.gross_margin_pct,
-  COALESCE(SUM(f.quantity), 0) AS units_sold,
-  COALESCE(SUM(f.net_line_revenue), 0) AS net_revenue,
-  COALESCE(SUM(f.line_gross_profit), 0) AS total_contribution_profit
-FROM public.dim_product p
-LEFT JOIN public.fact_order_items f ON f.product_id = p.product_id
-GROUP BY p.product_id, p.product_name, p.category, p.selling_price, p.unit_cogs, p.unit_contribution_margin, p.gross_margin_pct
-ORDER BY total_contribution_profit DESC;`,
-  },
-  {
-    id: "segment_ltv",
-    title: "5. Customer Segment LTV & Churn",
-    question: "How do purchase frequency, lifetime value, and churn vary by segment?",
-    sql: `SELECT
-  segment,
-  COUNT(*) AS customer_count,
-  COUNT(*) FILTER (WHERE is_churned) AS churned_count,
-  ROUND(COUNT(*) FILTER (WHERE is_churned)::numeric / COUNT(*) * 100, 1) AS churn_rate_pct,
-  ROUND(AVG(total_orders), 2) AS avg_orders_per_customer,
-  ROUND(AVG(total_spent), 2) AS avg_ltv_usd,
-  ROUND(SUM(total_spent), 2) AS segment_total_revenue
-FROM public.dim_customer
-GROUP BY segment
-ORDER BY avg_ltv_usd DESC;`,
-  },
-  {
-    id: "cohort_retention",
-    title: "6. Cohort Retention Matrix",
-    question: "How well do weekly acquisition cohorts retain over subsequent weeks?",
-    sql: `SELECT
-  cohort_label,
-  cohort_size,
-  week_offset,
-  active_customers,
-  retention_rate_pct,
-  cohort_revenue
-FROM public.v_cohort_retention
-ORDER BY cohort_week, week_offset;`,
-  },
-  {
-    id: "hourly_bottlenecks",
-    title: "7. Hourly Queue vs. Satisfaction",
-    question: "Which hours face queue pressure, higher wait times, and lower ratings?",
-    sql: `SELECT
-  sim_hour,
-  day_type,
-  order_count,
-  net_revenue,
-  avg_order_value,
-  avg_wait_seconds,
-  avg_rating
-FROM public.v_hourly_weekday_demand
-ORDER BY day_type, sim_hour;`,
-  },
-  {
-    id: "decision_impact",
-    title: "8. Management Decision Before/After",
-    question: "How did past management interventions change 7-day average KPIs?",
-    sql: `SELECT
-  decision_id,
-  decision_sim_day,
-  decision_type,
-  summary,
-  before_avg_revenue,
-  after_avg_revenue,
-  before_avg_waste,
-  after_avg_waste,
-  before_avg_net_profit,
-  after_avg_net_profit
-FROM public.v_decision_impact
-ORDER BY decision_id DESC;`,
-  },
-  {
-    id: "accounting_audit",
-    title: "9. 10-Invariant Accounting Audit",
-    question: "Do Orders, Payments, Items, COGS, Waste, and OpEx reconcile with zero drift?",
-    sql: `SELECT
-  total_orders,
-  orders_revenue,
-  orders_discounts,
-  orders_cogs,
-  total_waste_cost,
-  total_operating_expenses,
-  total_net_profit,
-  revenue_vs_payments_diff,
-  cogs_vs_inventory_diff,
-  waste_vs_inventory_diff,
-  is_reconciled
-FROM public.v_accounting_reconciliation;`,
-  },
-];
+export interface SchemaTableInfo {
+  table_name: string;
+  table_type: "VIEW" | "BASE TABLE";
+  columns: SchemaColumnInfo[];
+}
 
-const SCHEMA_VIEWS = [
-  "fact_daily_pnl",
-  "fact_orders",
-  "fact_order_items",
-  "fact_inventory_movements",
-  "fact_marketing",
-  "fact_customer_activity",
-  "dim_date",
-  "dim_customer",
-  "dim_product",
-  "dim_supplier",
-  "dim_promotion",
-  "v_cohort_retention",
-  "v_hourly_weekday_demand",
-  "v_decision_impact",
-  "v_accounting_reconciliation",
-];
+function shortType(t: string): string {
+  const lower = t.toLowerCase();
+  if (lower.includes("timestamp")) return "timestamptz";
+  if (lower === "character varying") return "varchar";
+  if (lower === "double precision") return "float8";
+  return t;
+}
 
 function formatCellValue(val: unknown): { text: string; isNumeric: boolean } {
   if (val === null || val === undefined) return { text: "NULL", isNumeric: false };
@@ -206,11 +58,15 @@ function escapeCsvCell(val: unknown): string {
   return str;
 }
 
-export function SqlLabPanel() {
-  const [selectedPresetId, setSelectedPresetId] = useState<string>(SQL_PRESETS[0].id);
-  const [sql, setSql] = useState<string>(SQL_PRESETS[0].sql);
+export function SqlLabPanel({
+  config,
+  tables,
+}: {
+  config: SimulationConfig | null;
+  tables: SchemaTableInfo[];
+}) {
+  const [sql, setSql] = useState("");
   const [running, setRunning] = useState(false);
-  const [showSchema, setShowSchema] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [result, setResult] = useState<{
     columns: string[];
@@ -220,7 +76,17 @@ export function SqlLabPanel() {
     elapsed_ms: number;
   } | null>(null);
 
+  const [filterKind, setFilterKind] = useState<"all" | "VIEW" | "BASE TABLE">("all");
+  const [search, setSearch] = useState("");
+  const [expandedTable, setExpandedTable] = useState<string | null>(null);
+  const [activePreviewTable, setActivePreviewTable] = useState<string | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
   const executeQuery = useCallback(async (queryToRun: string) => {
+    if (!queryToRun.trim()) {
+      setErrorMsg("Enter a SELECT or WITH query first.");
+      return;
+    }
     setRunning(true);
     setErrorMsg(null);
     try {
@@ -248,23 +114,43 @@ export function SqlLabPanel() {
     }
   }, []);
 
-  useEffect(() => {
-    executeQuery(SQL_PRESETS[0].sql);
-  }, [executeQuery]);
+  const filteredTables = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return tables.filter((t) => {
+      if (filterKind !== "all" && t.table_type !== filterKind) return false;
+      if (!q) return true;
+      return (
+        t.table_name.toLowerCase().includes(q) ||
+        t.columns.some((c) => c.column.toLowerCase().includes(q))
+      );
+    });
+  }, [tables, filterKind, search]);
 
-  const activePreset = SQL_PRESETS.find((p) => p.id === selectedPresetId);
-
-  const handleSelectPreset = (preset: SqlPreset) => {
-    setSelectedPresetId(preset.id);
-    setSql(preset.sql);
-    executeQuery(preset.sql);
-  };
-
-  const handlePreviewView = (viewName: string) => {
-    const previewSql = `SELECT *\nFROM public.${viewName}\nLIMIT 20;`;
-    setSelectedPresetId("");
+  const handlePreviewTable = (tableName: string) => {
+    const previewSql = `SELECT *\nFROM public.${tableName}\nLIMIT 20;`;
+    setActivePreviewTable(tableName);
     setSql(previewSql);
     executeQuery(previewSql);
+  };
+
+  const handleInsertText = (snippet: string) => {
+    const el = textareaRef.current;
+    if (!el) {
+      setSql((prev) => (prev ? `${prev} ${snippet}` : snippet));
+      return;
+    }
+    const start = el.selectionStart ?? sql.length;
+    const end = el.selectionEnd ?? sql.length;
+    const before = sql.slice(0, start);
+    const after = sql.slice(end);
+    const padLeft = before.length > 0 && !/[\s(]$/.test(before) ? " " : "";
+    const next = `${before}${padLeft}${snippet}${after}`;
+    setSql(next);
+    requestAnimationFrame(() => {
+      el.focus();
+      const pos = start + padLeft.length + snippet.length;
+      el.setSelectionRange(pos, pos);
+    });
   };
 
   const handleDownloadCsv = () => {
@@ -277,218 +163,317 @@ export function SqlLabPanel() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `alder_roast_sql_result.csv`;
+    a.download = activePreviewTable ? `${activePreviewTable}_preview.csv` : "sql_query_result.csv";
     a.click();
     URL.revokeObjectURL(url);
   };
 
+  const viewsCount = tables.filter((t) => t.table_type === "VIEW").length;
+  const baseCount = tables.filter((t) => t.table_type === "BASE TABLE").length;
+
   return (
-    <div className="space-y-6">
-      {/* Header & Business Question Presets */}
-      <section className="bg-white border border-[#E2DACD] p-5 space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-4">
+    <AppShell config={config}>
+      {/* Compact Header */}
+      <section className="border-b border-[#E2DACD] bg-[#EFECE4]/70">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#B45F24] font-semibold">
-              Interactive PostgreSQL Sandbox
-            </div>
-            <h2 className="font-serif text-xl text-[#1C1714] mt-0.5">
-              Answer Business Questions Directly with SQL
-            </h2>
-            <p className="text-xs text-[#5C4B3E] mt-1">
-              Query the live Star Schema views or normalized operational tables directly. Choose a diagnostic preset below or write your own custom <code>SELECT</code> / <code>WITH</code> query.
+            <h1 className="font-serif text-2xl sm:text-3xl text-[#1C1714]">SQL Lab</h1>
+            <p className="text-xs text-[#5C4B3E] mt-0.5">
+              Live PostgreSQL query box &amp; database explorer for Star Schema views and operational tables.
             </p>
           </div>
-          <span className="px-2.5 py-1 border border-[#E2DACD] bg-[#F7F4EE] text-[11px] font-mono text-[#5C4B3E] shrink-0">
+          <span className="px-2.5 py-1 border border-[#E2DACD] bg-white text-[11px] font-mono text-[#5C4B3E]">
             Read-Only · Max 200 rows · 4s timeout
           </span>
         </div>
-
-        {/* Preset Question Buttons */}
-        <div className="flex flex-wrap gap-1.5">
-          {SQL_PRESETS.map((p) => {
-            const active = selectedPresetId === p.id;
-            return (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => handleSelectPreset(p)}
-                className={`px-2.5 py-1.5 text-xs font-mono border transition-colors cursor-pointer text-left ${
-                  active
-                    ? "bg-[#1C1714] text-[#F7F4EE] border-[#1C1714]"
-                    : "bg-[#F7F4EE]/70 text-[#5C4B3E] border-[#E2DACD] hover:border-[#1C1714] hover:text-[#1C1714]"
-                }`}
-              >
-                {p.title}
-              </button>
-            );
-          })}
-        </div>
-
-        {activePreset && (
-          <div className="px-3 py-2 bg-[#EFECE4]/60 border-l-2 border-[#B45F24] text-xs text-[#1C1714]">
-            <span className="font-mono uppercase text-[11px] text-[#B45F24] mr-2">Business Question:</span>
-            {activePreset.question}
-          </div>
-        )}
-
-        {/* Collapsible Schema Reference */}
-        <div className="border-t border-[#E2DACD] pt-3">
-          <button
-            type="button"
-            onClick={() => setShowSchema((v) => !v)}
-            className="inline-flex items-center gap-1.5 text-xs font-mono text-[#5C4B3E] hover:text-[#1C1714] cursor-pointer"
-          >
-            <Database className="h-3.5 w-3.5" />
-            Schema Quick Preview ({SCHEMA_VIEWS.length} analytical views)
-            {showSchema ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-          </button>
-
-          {showSchema && (
-            <div className="mt-2.5 flex flex-wrap gap-1.5">
-              {SCHEMA_VIEWS.map((viewName) => (
-                <button
-                  key={viewName}
-                  type="button"
-                  onClick={() => handlePreviewView(viewName)}
-                  className="px-2 py-1 text-[11px] font-mono bg-white border border-[#E2DACD] text-[#1C1714] hover:border-[#B45F24] hover:text-[#B45F24] transition-colors cursor-pointer"
-                >
-                  {viewName}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
       </section>
 
-      {/* SQL Editor */}
-      <section className="bg-white border border-[#E2DACD] p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <label htmlFor="sql-lab-editor" className="text-xs font-mono uppercase tracking-wider text-[#5C4B3E]">
-            SQL Query Editor (Ctrl+Enter / Cmd+Enter to Run)
-          </label>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedPresetId("");
-                setSql("SELECT * FROM public.fact_daily_pnl ORDER BY sim_day DESC LIMIT 10;");
-              }}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-[#E2DACD] text-xs font-mono text-[#5C4B3E] hover:text-[#1C1714] cursor-pointer"
-            >
-              <RotateCcw className="h-3 w-3" />
-              Reset Template
-            </button>
-            <button
-              type="button"
-              disabled={running}
-              onClick={() => executeQuery(sql)}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-[#1C1714] text-[#F7F4EE] text-xs font-mono uppercase tracking-wider hover:bg-[#235E45] disabled:opacity-50 transition-colors cursor-pointer"
-            >
-              <Play className="h-3.5 w-3.5" />
-              {running ? "Running..." : "Run Query"}
-            </button>
-          </div>
-        </div>
+      {/* Main Studio Grid */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left: Live Database Tables & Views Explorer */}
+          <aside className="lg:col-span-4 xl:col-span-3 bg-white border border-[#E2DACD] flex flex-col">
+            <div className="p-3.5 border-b border-[#E2DACD] space-y-2.5">
+              <div className="flex items-center justify-between text-xs font-mono uppercase tracking-wider text-[#1C1714] font-semibold">
+                <span className="inline-flex items-center gap-1.5">
+                  <Database className="h-3.5 w-3.5 text-[#B45F24]" />
+                  Tables &amp; Views
+                </span>
+                <span className="text-[11px] text-[#5C4B3E] font-normal">{tables.length}</span>
+              </div>
 
-        <textarea
-          id="sql-lab-editor"
-          value={sql}
-          onChange={(e) => setSql(e.target.value)}
-          onKeyDown={(e) => {
-            if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
-              e.preventDefault();
-              executeQuery(sql);
-            }
-          }}
-          rows={9}
-          spellCheck={false}
-          className="w-full p-3.5 font-mono text-xs leading-relaxed bg-[#F7F4EE] text-[#1C1714] border border-[#D8CEBE] focus:outline-none focus:border-[#1C1714] resize-y"
-          placeholder="SELECT * FROM public.fact_daily_pnl LIMIT 20;"
-        />
+              <div className="relative">
+                <Search className="h-3.5 w-3.5 text-[#8C7A6B] absolute left-2.5 top-2.5" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Filter tables or columns..."
+                  className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-[#F7F4EE] border border-[#E2DACD] focus:outline-none focus:border-[#1C1714]"
+                />
+              </div>
 
-        {errorMsg && (
-          <div className="p-3 border border-[#B5382A]/30 bg-[#B5382A]/10 text-xs font-mono text-[#B5382A] flex items-start gap-2">
-            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-            <span>{errorMsg}</span>
-          </div>
-        )}
-      </section>
-
-      {/* Results Table */}
-      <section className="bg-white border border-[#E2DACD]">
-        <div className="px-5 py-3 border-b border-[#E2DACD] bg-[#EFECE4]/50 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex flex-wrap items-center gap-2 font-mono">
-            <CheckCircle2 className={`h-4 w-4 ${result ? "text-[#235E45]" : "text-[#8C7A6B]"}`} />
-            {result ? (
-              <span className="text-[#1C1714]">
-                <strong>{result.row_count}</strong> rows returned in{" "}
-                <strong>{result.elapsed_ms} ms</strong>
-                {result.truncated && (
-                  <span className="ml-2 text-[#B45F24]">(capped at first 200 rows)</span>
-                )}
-              </span>
-            ) : (
-              <span className="text-[#5C4B3E]">No query output yet</span>
-            )}
-          </div>
-
-          <button
-            type="button"
-            disabled={!result || result.rows.length === 0}
-            onClick={handleDownloadCsv}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#1C1714] bg-white text-xs font-mono uppercase text-[#1C1714] hover:bg-[#1C1714] hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-          >
-            <Download className="h-3.5 w-3.5" />
-            Export Result CSV
-          </button>
-        </div>
-
-        {!result || result.rows.length === 0 ? (
-          <div className="p-8 text-center text-xs font-mono text-[#5C4B3E]">
-            {running ? "Executing PostgreSQL query..." : "Query returned 0 rows."}
-          </div>
-        ) : (
-          <div className="overflow-x-auto max-h-[520px]">
-            <table className="w-full text-xs border-collapse">
-              <thead className="sticky top-0 bg-[#F7F4EE] border-b border-[#E2DACD]">
-                <tr>
-                  {result.columns.map((col) => (
-                    <th
-                      key={col}
-                      className="px-3.5 py-2.5 text-left font-mono font-semibold text-[#5C4B3E] whitespace-nowrap"
+              <div className="grid grid-cols-3 gap-1 text-[11px] font-mono">
+                {(
+                  [
+                    ["all", `All (${tables.length})`],
+                    ["VIEW", `Views (${viewsCount})`],
+                    ["BASE TABLE", `Tables (${baseCount})`],
+                  ] as const
+                ).map(([kind, label]) => {
+                  const active = filterKind === kind;
+                  return (
+                    <button
+                      key={kind}
+                      type="button"
+                      onClick={() => setFilterKind(kind)}
+                      className={`py-1 border text-center cursor-pointer transition-colors ${
+                        active
+                          ? "bg-[#1C1714] text-[#F7F4EE] border-[#1C1714]"
+                          : "bg-[#F7F4EE]/60 text-[#5C4B3E] border-[#E2DACD] hover:text-[#1C1714]"
+                      }`}
                     >
-                      {col}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#EFECE4]">
-                {result.rows.map((row, idx) => (
-                  <tr key={idx} className="hover:bg-[#F7F4EE]/60">
-                    {result.columns.map((col) => {
-                      const { text, isNumeric } = formatCellValue(row[col]);
-                      return (
-                        <td
-                          key={col}
-                          className={`px-3.5 py-2 font-mono whitespace-nowrap tabular-nums ${
-                            text === "NULL"
-                              ? "text-[#8C7A6B] italic"
-                              : isNumeric
-                                ? "text-right text-[#1C1714]"
-                                : "text-left text-[#1C1714]"
-                          }`}
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="max-h-[600px] overflow-y-auto divide-y divide-[#EFECE4]">
+              {filteredTables.length === 0 ? (
+                <div className="p-4 text-xs font-mono text-[#8C7A6B] text-center">
+                  No matching tables or columns.
+                </div>
+              ) : (
+                filteredTables.map((t) => {
+                  const isExpanded = expandedTable === t.table_name;
+                  const isPreviewing = activePreviewTable === t.table_name;
+                  return (
+                    <div key={t.table_name} className={isPreviewing ? "bg-[#F7F4EE]/70" : ""}>
+                      <div className="px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedTable((cur) => (cur === t.table_name ? null : t.table_name))
+                          }
+                          className="flex items-center gap-1.5 min-w-0 text-left hover:text-[#B45F24] cursor-pointer"
+                          title="Inspect columns"
                         >
-                          {text}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                          {isExpanded ? (
+                            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#5C4B3E]" />
+                          ) : (
+                            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#5C4B3E]" />
+                          )}
+                          <Table2
+                            className={`h-3.5 w-3.5 shrink-0 ${
+                              t.table_type === "VIEW" ? "text-[#B45F24]" : "text-[#235E45]"
+                            }`}
+                          />
+                          <span className="font-mono truncate text-[#1C1714]">{t.table_name}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handlePreviewTable(t.table_name)}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono border border-[#E2DACD] bg-white text-[#5C4B3E] hover:border-[#1C1714] hover:text-[#1C1714] shrink-0 cursor-pointer"
+                          title={`Preview rows from ${t.table_name}`}
+                        >
+                          <Eye className="h-3 w-3" />
+                          Preview
+                        </button>
+                      </div>
+
+                      {isExpanded && (
+                        <div className="px-3 pb-2.5 pt-1 bg-[#F7F4EE]/80 border-t border-[#EFECE4] space-y-1">
+                          <div className="flex items-center justify-between text-[10px] font-mono text-[#8C7A6B] uppercase pb-0.5">
+                            <span>{t.table_type === "VIEW" ? "View" : "Base Table"}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleInsertText(`public.${t.table_name}`)}
+                              className="underline hover:text-[#1C1714] cursor-pointer"
+                            >
+                              + insert name
+                            </button>
+                          </div>
+                          {t.columns.map((c) => (
+                            <button
+                              key={c.column}
+                              type="button"
+                              onClick={() => handleInsertText(c.column)}
+                              className="w-full flex items-center justify-between gap-2 px-1.5 py-0.5 text-[11px] font-mono text-left hover:bg-white rounded-xs cursor-pointer"
+                              title="Click to insert column name"
+                            >
+                              <span className="text-[#1C1714] truncate">{c.column}</span>
+                              <span className="text-[#8C7A6B] text-[10px] shrink-0">
+                                {shortType(c.type)}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </aside>
+
+          {/* Right: Pure SQL Box + Result Table */}
+          <div className="lg:col-span-8 xl:col-span-9 space-y-5 min-w-0">
+            {/* Pure Query Box */}
+            <section className="bg-white border border-[#E2DACD] p-4 sm:p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label
+                  htmlFor="sql-lab-editor"
+                  className="text-xs font-mono uppercase tracking-wider text-[#5C4B3E]"
+                >
+                  SQL Query (Ctrl+Enter / Cmd+Enter to Run)
+                </label>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSql("");
+                      setErrorMsg(null);
+                      setActivePreviewTable(null);
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-[#E2DACD] text-xs font-mono text-[#5C4B3E] hover:text-[#1C1714] cursor-pointer"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                    Clear
+                  </button>
+                  <button
+                    type="button"
+                    disabled={running}
+                    onClick={() => {
+                      setActivePreviewTable(null);
+                      executeQuery(sql);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-[#1C1714] text-[#F7F4EE] text-xs font-mono uppercase tracking-wider hover:bg-[#235E45] disabled:opacity-50 transition-colors cursor-pointer"
+                  >
+                    <Play className="h-3.5 w-3.5" />
+                    {running ? "Running..." : "Run Query"}
+                  </button>
+                </div>
+              </div>
+
+              <textarea
+                ref={textareaRef}
+                id="sql-lab-editor"
+                value={sql}
+                onChange={(e) => setSql(e.target.value)}
+                onKeyDown={(e) => {
+                  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+                    e.preventDefault();
+                    setActivePreviewTable(null);
+                    executeQuery(sql);
+                  }
+                }}
+                rows={9}
+                spellCheck={false}
+                className="w-full p-3.5 font-mono text-xs leading-relaxed bg-[#F7F4EE] text-[#1C1714] border border-[#D8CEBE] focus:outline-none focus:border-[#1C1714] resize-y"
+                placeholder={
+                  "-- Write a SELECT or WITH query, or click Preview on any table/view on the left\nSELECT *\nFROM public.fact_daily_pnl\nORDER BY sim_day DESC\nLIMIT 20;"
+                }
+              />
+
+              {errorMsg && (
+                <div className="p-3 border border-[#B5382A]/30 bg-[#B5382A]/10 text-xs font-mono text-[#B5382A] flex items-start gap-2">
+                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
+            </section>
+
+            {/* Query Result Table */}
+            <section className="bg-white border border-[#E2DACD]">
+              <div className="px-4 sm:px-5 py-3 border-b border-[#E2DACD] bg-[#EFECE4]/50 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="flex flex-wrap items-center gap-2 font-mono">
+                  <CheckCircle2
+                    className={`h-4 w-4 ${result ? "text-[#235E45]" : "text-[#8C7A6B]"}`}
+                  />
+                  {result ? (
+                    <span className="text-[#1C1714]">
+                      <strong>{result.row_count}</strong> rows ·{" "}
+                      <strong>{result.elapsed_ms} ms</strong>
+                      {result.truncated && (
+                        <span className="ml-2 text-[#B45F24]">(capped at 200 rows)</span>
+                      )}
+                    </span>
+                  ) : (
+                    <span className="text-[#5C4B3E]">
+                      Run a query or click Preview on any table/view to inspect rows
+                    </span>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  disabled={!result || result.rows.length === 0}
+                  onClick={handleDownloadCsv}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#1C1714] bg-white text-xs font-mono uppercase text-[#1C1714] hover:bg-[#1C1714] hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Export CSV
+                </button>
+              </div>
+
+              {!result ? (
+                <div className="p-10 text-center text-xs font-mono text-[#5C4B3E]">
+                  {running
+                    ? "Executing PostgreSQL query..."
+                    : "No query executed yet."}
+                </div>
+              ) : result.rows.length === 0 ? (
+                <div className="p-8 text-center text-xs font-mono text-[#5C4B3E]">
+                  Query returned 0 rows.
+                </div>
+              ) : (
+                <div className="overflow-x-auto max-h-[540px]">
+                  <table className="w-full text-xs border-collapse">
+                    <thead className="sticky top-0 bg-[#F7F4EE] border-b border-[#E2DACD]">
+                      <tr>
+                        {result.columns.map((col) => (
+                          <th
+                            key={col}
+                            className="px-3.5 py-2.5 text-left font-mono font-semibold text-[#5C4B3E] whitespace-nowrap"
+                          >
+                            {col}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#EFECE4]">
+                      {result.rows.map((row, idx) => (
+                        <tr key={idx} className="hover:bg-[#F7F4EE]/60">
+                          {result.columns.map((col) => {
+                            const { text, isNumeric } = formatCellValue(row[col]);
+                            return (
+                              <td
+                                key={col}
+                                className={`px-3.5 py-2 font-mono whitespace-nowrap tabular-nums ${
+                                  text === "NULL"
+                                    ? "text-[#8C7A6B] italic"
+                                    : isNumeric
+                                      ? "text-right text-[#1C1714]"
+                                      : "text-left text-[#1C1714]"
+                                }`}
+                              >
+                                {text}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
           </div>
-        )}
-      </section>
-    </div>
+        </div>
+      </div>
+    </AppShell>
   );
 }

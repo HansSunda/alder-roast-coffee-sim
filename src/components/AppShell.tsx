@@ -21,6 +21,7 @@ export function AppShell({ config, children }: AppShellProps) {
     { href: "/ops", label: "Operations" },
     { href: "/decisions", label: "Decisions" },
     { href: "/analytics", label: "Analytics" },
+    { href: "/sql-lab", label: "SQL Lab" },
   ];
 
   return (
