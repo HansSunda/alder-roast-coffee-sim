@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Newsreader, DM_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -19,6 +19,11 @@ const jetbrainsMono = JetBrains_Mono({
   variable: "--font-mono",
   display: "swap",
 });
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+};
 
 export const metadata: Metadata = {
   title: "Alder & Roast Coffee Co. — Autonomous Business Simulation",

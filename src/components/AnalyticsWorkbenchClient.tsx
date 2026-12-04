@@ -256,12 +256,12 @@ export function AnalyticsWorkbenchClient({ data }: { data: AnalyticsDataset }) {
                 </a>
               )}
 
-              <div className="flex items-center border border-[#1C1714] bg-white">
+              <div className="flex items-center border border-[#1C1714] bg-white w-full sm:w-auto">
                 <select
                   aria-label="Select Star Schema view to export"
                   value={exportView}
                   onChange={(e) => setExportView(e.target.value)}
-                  className="px-2.5 py-2 text-xs font-mono bg-white text-[#1C1714] focus:outline-none max-w-[230px]"
+                  className="px-2.5 py-2 text-xs font-mono bg-white text-[#1C1714] focus:outline-none flex-1 min-w-0 sm:max-w-[230px]"
                 >
                   {EXPORT_VIEWS.map((v) => (
                     <option key={v.value} value={v.value}>
@@ -309,7 +309,7 @@ export function AnalyticsWorkbenchClient({ data }: { data: AnalyticsDataset }) {
           )}
 
           {/* 7-Tab Navigation */}
-          <div className="flex flex-wrap items-center gap-1 mt-6 border-b border-[#E2DACD] -mb-6">
+          <div className="flex items-center gap-1 mt-6 border-b border-[#E2DACD] -mb-6 overflow-x-auto whitespace-nowrap -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap">
             {(
               [
                 ["executive", "Executive Overview"],
@@ -325,7 +325,7 @@ export function AnalyticsWorkbenchClient({ data }: { data: AnalyticsDataset }) {
                 key={key}
                 type="button"
                 onClick={() => setTab(key)}
-                className={`px-3.5 py-2.5 text-xs font-mono uppercase tracking-wider border-b-2 transition-colors ${
+                className={`px-3.5 py-2.5 text-xs font-mono uppercase tracking-wider border-b-2 transition-colors shrink-0 ${
                   tab === key
                     ? "border-[#B45F24] text-[#1C1714] font-semibold bg-[#F7F4EE]"
                     : "border-transparent text-[#5C4B3E] hover:text-[#1C1714]"

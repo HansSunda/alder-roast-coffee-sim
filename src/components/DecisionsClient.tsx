@@ -262,7 +262,7 @@ export function DecisionsClient({ initialData }: DecisionsProps) {
               <SlidersHorizontal className="h-4 w-4 text-[#B45F24]" />
               <h2 className="font-serif text-lg">Executive Controls</h2>
             </div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap max-w-full sm:flex-wrap">
               {(
                 [
                   ["pricing", "Pricing & Catalog"],
@@ -275,7 +275,7 @@ export function DecisionsClient({ initialData }: DecisionsProps) {
                   key={k}
                   type="button"
                   onClick={() => setPanelTab(k)}
-                  className={`px-3 py-1 text-xs font-mono uppercase border ${
+                  className={`px-3 py-1 text-xs font-mono uppercase border shrink-0 ${
                     panelTab === k ? "bg-[#1C1714] text-white border-[#1C1714]" : "bg-white text-[#5C4B3E] border-[#E2DACD]"
                   }`}
                 >
@@ -296,8 +296,8 @@ export function DecisionsClient({ initialData }: DecisionsProps) {
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
                 <div className="space-y-4">
                   <h3 className="font-serif text-lg border-b border-[#E2DACD] pb-2">Adjust Price &amp; Product Status</h3>
-                  <div className="grid grid-cols-2 gap-3 text-xs">
-                    <div className="col-span-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div className="sm:col-span-2">
                       <label className="block font-mono uppercase text-[#5C4B3E] mb-1">Product</label>
                       <select
                         value={priceProdId}
@@ -352,7 +352,7 @@ export function DecisionsClient({ initialData }: DecisionsProps) {
 
                 <div className="space-y-4">
                   <h3 className="font-serif text-lg border-b border-[#E2DACD] pb-2">Introduce New Menu Product</h3>
-                  <div className="grid grid-cols-2 gap-3 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                     <div>
                       <label className="block font-mono uppercase text-[#5C4B3E] mb-1">SKU</label>
                       <input type="text" value={newSku} onChange={(e) => setNewSku(e.target.value)} className="w-full px-3 py-2 border border-[#E2DACD] bg-[#F7F4EE] font-mono" />
@@ -502,7 +502,7 @@ export function DecisionsClient({ initialData }: DecisionsProps) {
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
                 <div className="space-y-4">
                   <h3 className="font-serif text-lg border-b border-[#E2DACD] pb-2">Launch New Campaign</h3>
-                  <div className="grid grid-cols-2 gap-3 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                     <div>
                       <label className="block font-mono uppercase text-[#5C4B3E] mb-1">Code</label>
                       <input type="text" value={promoCode} onChange={(e) => setPromoCode(e.target.value)} className="w-full px-3 py-2 border border-[#E2DACD] bg-[#F7F4EE] font-mono" />

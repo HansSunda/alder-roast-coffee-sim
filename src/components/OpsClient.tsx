@@ -574,7 +574,7 @@ export function OpsClient({ initialData }: { initialData: OpsInitialData }) {
 
         {/* Tabbed Operational Tables */}
         <section>
-          <div className="flex flex-wrap items-center gap-1 border-b border-[#E2DACD]">
+          <div className="flex items-center gap-1 border-b border-[#E2DACD] overflow-x-auto whitespace-nowrap -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap">
             {(
               [
                 ["orders", `Transactions (${orders.length})`],
@@ -590,7 +590,7 @@ export function OpsClient({ initialData }: { initialData: OpsInitialData }) {
                 key={key}
                 type="button"
                 onClick={() => setTab(key)}
-                className={`px-3.5 py-2.5 text-xs font-mono uppercase tracking-wider border-b-2 transition-colors ${
+                className={`px-3.5 py-2.5 text-xs font-mono uppercase tracking-wider border-b-2 transition-colors shrink-0 ${
                   tab === key
                     ? "border-[#B45F24] text-[#1C1714] font-semibold"
                     : "border-transparent text-[#5C4B3E] hover:text-[#1C1714]"

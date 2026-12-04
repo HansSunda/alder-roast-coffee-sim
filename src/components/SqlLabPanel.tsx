@@ -80,6 +80,7 @@ export function SqlLabPanel({
   const [search, setSearch] = useState("");
   const [expandedTable, setExpandedTable] = useState<string | null>(null);
   const [activePreviewTable, setActivePreviewTable] = useState<string | null>(null);
+  const [mobileTablesOpen, setMobileTablesOpen] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const executeQuery = useCallback(async (queryToRun: string) => {
@@ -129,6 +130,7 @@ export function SqlLabPanel({
   const handlePreviewTable = (tableName: string) => {
     const previewSql = `SELECT *\nFROM public.${tableName}\nLIMIT 20;`;
     setActivePreviewTable(tableName);
+    setMobileTablesOpen(false);
     setSql(previewSql);
     executeQuery(previewSql);
   };
@@ -194,53 +196,70 @@ export function SqlLabPanel({
           {/* Left: Live Database Tables & Views Explorer */}
           <aside className="lg:col-span-4 xl:col-span-3 bg-white border border-[#E2DACD] flex flex-col">
             <div className="p-3.5 border-b border-[#E2DACD] space-y-2.5">
-              <div className="flex items-center justify-between text-xs font-mono uppercase tracking-wider text-[#1C1714] font-semibold">
+              <button
+                type="button"
+                onClick={() => setMobileTablesOpen((v) => !v)}
+                className="w-full flex items-center justify-between text-xs font-mono uppercase tracking-wider text-[#1C1714] font-semibold lg:cursor-default cursor-pointer"
+              >
                 <span className="inline-flex items-center gap-1.5">
                   <Database className="h-3.5 w-3.5 text-[#B45F24]" />
-                  Tables &amp; Views
+                  Tables &amp; Views ({tables.length})
                 </span>
-                <span className="text-[11px] text-[#5C4B3E] font-normal">{tables.length}</span>
-              </div>
+                <span className="lg:hidden inline-flex items-center gap-1 text-[11px] font-normal text-[#5C4B3E]">
+                  {mobileTablesOpen ? "Hide" : "Browse"}
+                  {mobileTablesOpen ? (
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  )}
+                </span>
+              </button>
 
-              <div className="relative">
-                <Search className="h-3.5 w-3.5 text-[#8C7A6B] absolute left-2.5 top-2.5" />
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Filter tables or columns..."
-                  className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-[#F7F4EE] border border-[#E2DACD] focus:outline-none focus:border-[#1C1714]"
-                />
-              </div>
+              <div className={`${mobileTablesOpen ? "block" : "hidden lg:block"} space-y-2.5`}>
+                <div className="relative">
+                  <Search className="h-3.5 w-3.5 text-[#8C7A6B] absolute left-2.5 top-2.5" />
+                  <input
+                    type="text"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Filter tables or columns..."
+                    className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-[#F7F4EE] border border-[#E2DACD] focus:outline-none focus:border-[#1C1714]"
+                  />
+                </div>
 
-              <div className="grid grid-cols-3 gap-1 text-[11px] font-mono">
-                {(
-                  [
-                    ["all", `All (${tables.length})`],
-                    ["VIEW", `Views (${viewsCount})`],
-                    ["BASE TABLE", `Tables (${baseCount})`],
-                  ] as const
-                ).map(([kind, label]) => {
-                  const active = filterKind === kind;
-                  return (
-                    <button
-                      key={kind}
-                      type="button"
-                      onClick={() => setFilterKind(kind)}
-                      className={`py-1 border text-center cursor-pointer transition-colors ${
-                        active
-                          ? "bg-[#1C1714] text-[#F7F4EE] border-[#1C1714]"
-                          : "bg-[#F7F4EE]/60 text-[#5C4B3E] border-[#E2DACD] hover:text-[#1C1714]"
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  );
-                })}
+                <div className="grid grid-cols-3 gap-1 text-[11px] font-mono">
+                  {(
+                    [
+                      ["all", `All (${tables.length})`],
+                      ["VIEW", `Views (${viewsCount})`],
+                      ["BASE TABLE", `Tables (${baseCount})`],
+                    ] as const
+                  ).map(([kind, label]) => {
+                    const active = filterKind === kind;
+                    return (
+                      <button
+                        key={kind}
+                        type="button"
+                        onClick={() => setFilterKind(kind)}
+                        className={`py-1 border text-center cursor-pointer transition-colors ${
+                          active
+                            ? "bg-[#1C1714] text-[#F7F4EE] border-[#1C1714]"
+                            : "bg-[#F7F4EE]/60 text-[#5C4B3E] border-[#E2DACD] hover:text-[#1C1714]"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
 
-            <div className="max-h-[600px] overflow-y-auto divide-y divide-[#EFECE4]">
+            <div
+              className={`${
+                mobileTablesOpen ? "block" : "hidden lg:block"
+              } max-h-72 lg:max-h-[600px] overflow-y-auto divide-y divide-[#EFECE4]`}
+            >
               {filteredTables.length === 0 ? (
                 <div className="p-4 text-xs font-mono text-[#8C7A6B] text-center">
                   No matching tables or columns.
