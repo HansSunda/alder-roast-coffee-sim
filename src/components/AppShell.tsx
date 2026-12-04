@@ -120,9 +120,9 @@ export function AppShell({ config, initialUser, children }: AppShellProps) {
   return (
     <div className="min-h-screen flex flex-col bg-[#F7F4EE] text-[#1C1714] overflow-x-clip">
       <header className="sticky top-0 z-30 border-b border-[#E2DACD] bg-[#F7F4EE]/95 backdrop-blur-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between md:grid md:grid-cols-[1fr_auto_1fr] md:gap-4">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-4">
           {/* Left: Brand */}
-          <div className="flex items-center justify-start">
+          <div className="flex items-center justify-start min-w-0">
             <Link
               href="/"
               onClick={() => setMobileOpen(false)}
@@ -160,16 +160,8 @@ export function AppShell({ config, initialUser, children }: AppShellProps) {
             })}
           </nav>
 
-          {/* Right: Cash + Account + Hamburger */}
-          <div className="flex items-center justify-end gap-2">
-            {config && (
-              <div className="hidden xl:flex items-center gap-2 px-2.5 py-1 border border-[#E2DACD] bg-[#EFECE4] text-xs font-mono tabular-nums whitespace-nowrap">
-                <span className="text-[#5C4B3E]">CASH</span>
-                <span className="font-semibold text-[#1C1714]">
-                  {formatUsd(config.cash_balance)}
-                </span>
-              </div>
-            )}
+          {/* Right: Account + Hamburger */}
+          <div className="flex items-center justify-end gap-2 min-w-0">
 
             {user && badge ? (
               <div className="hidden md:flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 border border-[#E2DACD] bg-white text-xs font-mono whitespace-nowrap">
@@ -288,6 +280,14 @@ export function AppShell({ config, initialUser, children }: AppShellProps) {
             ALDER &amp; ROAST COFFEE CO. · AUTONOMOUS DIGITAL BUSINESS ENGINE
           </div>
           <div className="flex flex-wrap items-center gap-3">
+            {config && (
+              <div className="inline-flex items-center gap-2 px-2.5 py-1 border border-[#E2DACD] bg-white text-xs font-mono tabular-nums">
+                <span className="text-[#5C4B3E]">CASH</span>
+                <span className="font-semibold text-[#1C1714]">
+                  {formatUsd(config.cash_balance)}
+                </span>
+              </div>
+            )}
             {statusPill}
             <div className="font-mono">
               SEED {config?.seed ?? 20260101} · OPERATING HOURS{" "}
