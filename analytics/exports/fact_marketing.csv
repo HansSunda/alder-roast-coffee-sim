@@ -1,0 +1,57 @@
+promotion_id,promo_code,promo_name,promo_type,sim_day,sim_date,date_key,impressions,redemptions,conversion_rate_pct,discount_cost,marketing_spend,total_campaign_cost,attributed_revenue,incremental_revenue,estimated_roi_pct
+1,MORNING15,Morning Commuter 15% Off,percent_discount,3,2026-01-04,20260104,165,29,17.58,32.94,18,50.94,186.31,21.46,-57.87
+1,MORNING15,Morning Commuter 15% Off,percent_discount,4,2026-01-05,20260105,131,19,14.5,17.99,18,35.99,101.76,11.69,-67.52
+1,MORNING15,Morning Commuter 15% Off,percent_discount,5,2026-01-06,20260106,133,30,22.56,30.98,18,48.98,175.27,18.48,-62.27
+1,MORNING15,Morning Commuter 15% Off,percent_discount,6,2026-01-07,20260107,149,29,19.46,29.05,18,47.05,164.45,26.13,-44.46
+1,MORNING15,Morning Commuter 15% Off,percent_discount,7,2026-01-08,20260108,170,31,18.24,29.73,18,47.73,168.52,24.01,-49.7
+1,MORNING15,Morning Commuter 15% Off,percent_discount,8,2026-01-09,20260109,181,30,16.57,31.5,18,49.5,178,15.51,-68.67
+1,MORNING15,Morning Commuter 15% Off,percent_discount,9,2026-01-10,20260110,222,37,16.67,37.22,18,55.22,210.28,25.06,-54.62
+1,MORNING15,Morning Commuter 15% Off,percent_discount,10,2026-01-11,20260111,248,44,17.74,37.75,18,55.75,213.5,32.71,-41.33
+2,MATCHA1,Matcha Craft $1 Off,product_specific,10,2026-01-11,20260111,229,3,1.31,3,12,15,14.25,4.75,-68.33
+1,MORNING15,Morning Commuter 15% Off,percent_discount,11,2026-01-12,20260112,136,27,19.85,29.15,18,47.15,164.85,7.43,-84.24
+2,MATCHA1,Matcha Craft $1 Off,product_specific,11,2026-01-12,20260112,153,0,0,0,12,12,0,0,-100
+1,MORNING15,Morning Commuter 15% Off,percent_discount,12,2026-01-13,20260113,162,29,17.9,30.83,18,48.83,174.42,8.5,-82.59
+2,MATCHA1,Matcha Craft $1 Off,product_specific,12,2026-01-13,20260113,165,0,0,0,12,12,0,0,-100
+1,MORNING15,Morning Commuter 15% Off,percent_discount,13,2026-01-14,20260114,206,39,18.93,41.7,18,59.7,236.05,35.69,-40.22
+2,MATCHA1,Matcha Craft $1 Off,product_specific,13,2026-01-14,20260114,184,2,1.09,2,12,14,9.5,0,-100
+1,MORNING15,Morning Commuter 15% Off,percent_discount,14,2026-01-15,20260115,170,41,24.12,40.28,18,58.28,227.72,15.94,-72.65
+2,MATCHA1,Matcha Craft $1 Off,product_specific,14,2026-01-15,20260115,177,6,3.39,6,12,18,28.5,0,-100
+2,MATCHA1,Matcha Craft $1 Off,product_specific,15,2026-01-16,20260116,190,4,2.11,4,12,16,27.5,4.75,-70.31
+2,MATCHA1,Matcha Craft $1 Off,product_specific,16,2026-01-17,20260117,183,4,2.19,6,12,18,32,4.75,-73.61
+3,LUNCH2,Spend $10 Save $2,min_spend_discount,16,2026-01-17,20260117,227,8,3.52,16,15,31,83.25,11.75,-62.1
+2,MATCHA1,Matcha Craft $1 Off,product_specific,17,2026-01-18,20260118,262,1,0.38,1,12,13,4.75,4.75,-63.46
+3,LUNCH2,Spend $10 Save $2,min_spend_discount,17,2026-01-18,20260118,256,12,4.69,24,15,39,125.75,0,-100
+2,MATCHA1,Matcha Craft $1 Off,product_specific,18,2026-01-19,20260119,262,1,0.38,1,12,13,4.75,4.75,-63.46
+3,LUNCH2,Spend $10 Save $2,min_spend_discount,18,2026-01-19,20260119,213,3,1.41,6,15,21,35.75,12.25,-41.67
+2,MATCHA1,Matcha Craft $1 Off,product_specific,19,2026-01-20,20260120,195,3,1.54,3,12,15,17.75,8.25,-45
+3,LUNCH2,Spend $10 Save $2,min_spend_discount,19,2026-01-20,20260120,244,7,2.87,14,15,29,76,22.75,-21.55
+2,MATCHA1,Matcha Craft $1 Off,product_specific,20,2026-01-21,20260121,226,4,1.77,5,12,17,23.75,0,-100
+3,LUNCH2,Spend $10 Save $2,min_spend_discount,20,2026-01-21,20260121,237,2,0.84,4,15,19,22.25,10.5,-44.74
+2,MATCHA1,Matcha Craft $1 Off,product_specific,21,2026-01-22,20260122,251,0,0,0,12,12,0,0,-100
+3,LUNCH2,Spend $10 Save $2,min_spend_discount,21,2026-01-22,20260122,257,5,1.95,10,15,25,48.75,0,-100
+2,MATCHA1,Matcha Craft $1 Off,product_specific,22,2026-01-23,20260123,298,2,0.67,2,12,14,9.5,0,-100
+3,LUNCH2,Spend $10 Save $2,min_spend_discount,22,2026-01-23,20260123,302,6,1.99,12,15,27,69.25,11.25,-58.33
+4,BOGO-CRO,Croissant BOGO Push,bogo,22,2026-01-23,20260123,299,8,2.68,34,22,56,85,85,51.79
+2,MATCHA1,Matcha Craft $1 Off,product_specific,23,2026-01-24,20260124,203,2,0.99,2,12,14,13,0,-100
+3,LUNCH2,Spend $10 Save $2,min_spend_discount,23,2026-01-24,20260124,242,2,0.83,4,15,19,18.5,0,-100
+4,BOGO-CRO,Croissant BOGO Push,bogo,23,2026-01-24,20260124,296,6,2.03,25.5,22,47.5,54,54,13.68
+2,MATCHA1,Matcha Craft $1 Off,product_specific,24,2026-01-25,20260125,245,2,0.82,2,12,14,9.5,0,-100
+3,LUNCH2,Spend $10 Save $2,min_spend_discount,24,2026-01-25,20260125,376,10,2.66,20,15,35,112,12.25,-65
+4,BOGO-CRO,Croissant BOGO Push,bogo,24,2026-01-25,20260125,331,12,3.63,51,22,73,110,110,50.68
+3,LUNCH2,Spend $10 Save $2,min_spend_discount,25,2026-01-26,20260126,188,3,1.6,6,15,21,35,0,-100
+4,BOGO-CRO,Croissant BOGO Push,bogo,25,2026-01-26,20260126,182,8,4.4,34,22,56,73.25,73.25,30.8
+3,LUNCH2,Spend $10 Save $2,min_spend_discount,26,2026-01-27,20260127,315,3,0.95,6,15,21,35.25,0,-100
+4,BOGO-CRO,Croissant BOGO Push,bogo,26,2026-01-27,20260127,271,9,3.32,38.25,22,60.25,84.25,84.25,39.83
+3,LUNCH2,Spend $10 Save $2,min_spend_discount,27,2026-01-28,20260128,285,8,2.81,16,15,31,87,0,-100
+4,BOGO-CRO,Croissant BOGO Push,bogo,27,2026-01-28,20260128,314,11,3.5,46.75,22,68.75,96.75,96.75,40.73
+3,LUNCH2,Spend $10 Save $2,min_spend_discount,28,2026-01-29,20260129,268,5,1.87,10,15,25,57.25,0,-100
+4,BOGO-CRO,Croissant BOGO Push,bogo,28,2026-01-29,20260129,227,7,3.08,29.75,22,51.75,65.25,65.25,26.09
+3,LUNCH2,Spend $10 Save $2,min_spend_discount,29,2026-01-30,20260130,339,3,0.88,6,15,21,30.5,0,-100
+4,BOGO-CRO,Croissant BOGO Push,bogo,29,2026-01-30,20260130,291,9,3.09,38.25,22,60.25,82.5,82.5,36.93
+3,LUNCH2,Spend $10 Save $2,min_spend_discount,30,2026-01-31,20260131,353,9,2.55,18,15,33,92.25,10,-69.7
+4,BOGO-CRO,Croissant BOGO Push,bogo,30,2026-01-31,20260131,314,10,3.18,42.5,22,64.5,95,95,47.29
+4,BOGO-CRO,Croissant BOGO Push,bogo,31,2026-02-01,20260201,298,14,4.7,59.5,22,81.5,122.75,122.75,50.61
+4,BOGO-CRO,Croissant BOGO Push,bogo,32,2026-02-02,20260202,207,9,4.35,38.25,22,60.25,79,79,31.12
+4,BOGO-CRO,Croissant BOGO Push,bogo,33,2026-02-03,20260203,334,9,2.69,38.25,22,60.25,81.5,81.5,35.27
+4,BOGO-CRO,Croissant BOGO Push,bogo,34,2026-02-04,20260204,318,14,4.4,59.5,22,81.5,124,124,52.15
+4,BOGO-CRO,Croissant BOGO Push,bogo,35,2026-02-05,20260205,406,12,2.96,51,22,73,116.5,116.5,59.59

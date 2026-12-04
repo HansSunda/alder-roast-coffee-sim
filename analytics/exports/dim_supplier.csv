@@ -1,0 +1,4 @@
+supplier_id,supplier_code,supplier_name,reliability_score,base_lead_time_days,price_multiplier,is_active,total_pos,delivered_pos,delayed_pos,avg_delay_days,total_spend
+1,SUP-CASCADE,Cascade Roasters,0.94,2,1,true,11,10,0,0,1618.5
+2,SUP-WILLAMETTE,Willamette Valley Dairy,0.91,1,1,true,7,7,1,0.29,924
+3,SUP-HEARTH,Hearthstone Bakery & Supply,0.89,1,1,true,24,24,1,0.04,4756.16

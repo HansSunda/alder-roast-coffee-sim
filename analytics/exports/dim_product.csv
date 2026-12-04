@@ -1,0 +1,12 @@
+product_id,sku,product_name,category,selling_price,unit_cogs,unit_contribution_margin,gross_margin_pct,prep_time_seconds,base_popularity,quality_score,max_producible_units,in_stock,is_active
+1,PRD-ESP,Espresso,coffee,3.5,0.684,2.816,80.46,75,0.11,0.9,124,true,true
+2,PRD-AMR,Americano,coffee,4,0.684,3.316,82.9,85,0.14,0.88,124,true,true
+3,PRD-LAT,House Latte,coffee,5.5,1.216,4.284,77.89,115,0.24,0.91,124,true,true
+4,PRD-CAP,Cappuccino,coffee,5,1.014,3.986,79.72,110,0.13,0.89,124,true,true
+5,PRD-MOC,Mocha,coffee,5.75,1.826,3.924,68.24,130,0.09,0.87,113,true,true
+6,PRD-MAT,Matcha Latte,non_coffee,5.75,1.444,4.306,74.89,125,0.08,0.89,232,true,true
+7,PRD-CHO,Hot Chocolate,non_coffee,4.75,1.54,3.21,67.58,105,0.05,0.86,92,true,true
+8,PRD-CRO,Butter Croissant,food,4.25,1.54,2.71,63.76,40,0.07,0.88,63,true,true
+9,PRD-COK,Chocolate Chip Cookie,food,3.5,1.14,2.36,67.43,35,0.05,0.87,71,true,true
+10,PRD-SND,Turkey Pesto Sandwich,food,8.5,3.3402,5.1598,60.7,145,0.04,0.86,101,true,true
+12,PRD-CLD,Cold Brew,coffee,4.5,0.796,3.704,82.31,55,0.095,0.88,101,true,true
