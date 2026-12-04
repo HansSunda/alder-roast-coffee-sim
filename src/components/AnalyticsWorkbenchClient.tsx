@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Download, ExternalLink, Database, Lightbulb } from "lucide-react";
 import { AppShell } from "./AppShell";
+import { SqlLabPanel } from "./SqlLabPanel";
 import { AccountingReconciliation, BusinessEventRow, SimulationConfig } from "@/lib/types";
 import { formatCategoryLabel, formatSegmentLabel, formatUsd, formatNumber } from "@/lib/format";
 
@@ -70,7 +71,7 @@ export interface AnalyticsDataset {
 
 export function AnalyticsWorkbenchClient({ data }: { data: AnalyticsDataset }) {
   const [tab, setTab] = useState<
-    "executive" | "sales" | "customers" | "products" | "inventory" | "marketing" | "financial"
+    "executive" | "sales" | "customers" | "products" | "inventory" | "marketing" | "financial" | "sql"
   >("executive");
   const [exportView, setExportView] = useState("fact_daily_pnl");
   const [showBiGuide, setShowBiGuide] = useState(false);
@@ -291,8 +292,17 @@ export function AnalyticsWorkbenchClient({ data }: { data: AnalyticsDataset }) {
 
           {showBiGuide && (
             <div className="mt-4 p-4 bg-white border border-[#E2DACD] text-xs space-y-2">
-              <div className="font-mono font-semibold uppercase text-[#1C1714]">
-                Power BI &amp; SQL Warehouse Connection
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="font-mono font-semibold uppercase text-[#1C1714]">
+                  Power BI &amp; SQL Warehouse Connection
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setTab("sql")}
+                  className="px-2.5 py-1 bg-[#1C1714] text-[#F7F4EE] font-mono text-[11px] uppercase hover:bg-[#B45F24] transition-colors cursor-pointer"
+                >
+                  Open Interactive SQL Lab →
+                </button>
               </div>
               <p className="text-[#5C4B3E]">
                 Connect Power BI Desktop directly to Supabase PostgreSQL (<code>db.zachecpnityvaiqapxzo.supabase.co</code>, schema <code>public</code>) using Star Schema views: <code>dim_date</code>, <code>dim_customer</code>, <code>dim_product</code>, <code>dim_supplier</code>, <code>dim_promotion</code>, <code>fact_orders</code>, <code>fact_order_items</code>, <code>fact_inventory_movements</code>, <code>fact_marketing</code>, <code>fact_daily_pnl</code>. Offline bulk export script: <code>node scripts/export_star_schema_csv.mjs</code>; diagnostic SQL pack: <code>analytics/sql_case_studies.sql</code>.
@@ -300,7 +310,7 @@ export function AnalyticsWorkbenchClient({ data }: { data: AnalyticsDataset }) {
             </div>
           )}
 
-          {/* 7-Tab Navigation */}
+          {/* 8-Tab Navigation */}
           <div className="flex flex-wrap items-center gap-1 mt-6 border-b border-[#E2DACD] -mb-6">
             {(
               [
@@ -311,6 +321,7 @@ export function AnalyticsWorkbenchClient({ data }: { data: AnalyticsDataset }) {
                 ["inventory", "Inventory & Supply"],
                 ["marketing", "Marketing ROI"],
                 ["financial", "Financials"],
+                ["sql", "SQL Lab"],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -1145,6 +1156,9 @@ export function AnalyticsWorkbenchClient({ data }: { data: AnalyticsDataset }) {
             </section>
           </div>
         )}
+
+        {/* TAB 8: INTERACTIVE SQL LAB */}
+        {tab === "sql" && <SqlLabPanel />}
       </div>
     </AppShell>
   );
