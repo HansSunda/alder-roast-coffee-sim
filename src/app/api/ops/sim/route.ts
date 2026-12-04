@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isOpsAuthenticated } from "@/lib/ops-auth";
+import { canManageOps, getCurrentUserProfile, isAdmin } from "@/lib/auth";
 import { callSimEngine } from "@/lib/sim-client";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
-  const authed = await isOpsAuthenticated();
-  if (!authed) {
+  const user = await getCurrentUserProfile();
+  if (!user) {
     return NextResponse.json(
-      { ok: false, error: "Operations control is locked. Unlock with the Ops passcode first." },
+      { ok: false, error: "Sign in required to control simulation." },
       { status: 401 }
     );
   }
@@ -19,6 +19,20 @@ export async function POST(req: NextRequest) {
 
     if (!["advance_days", "set_control", "reset_simulation", "tick_if_running"].includes(action)) {
       return NextResponse.json({ ok: false, error: "Unsupported simulation action." }, { status: 400 });
+    }
+
+    if (action === "reset_simulation" && !isAdmin(user)) {
+      return NextResponse.json(
+        { ok: false, error: "Only Admin accounts can reset the simulation." },
+        { status: 403 }
+      );
+    }
+
+    if (!canManageOps(user)) {
+      return NextResponse.json(
+        { ok: false, error: "Manager or Admin role required. Ask an Admin to upgrade your role." },
+        { status: 403 }
+      );
     }
 
     const result = await callSimEngine(action, body);

@@ -1,5 +1,5 @@
 import { getPublicSupabase } from "@/lib/supabase";
-import { isOpsAuthenticated } from "@/lib/ops-auth";
+import { getCurrentUserProfile } from "@/lib/auth";
 import { OpsClient } from "@/components/OpsClient";
 import {
   AccountingReconciliation,
@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic";
 
 export default async function OpsPage() {
   const supabase = getPublicSupabase();
-  const authenticated = await isOpsAuthenticated();
+  const currentUser = await getCurrentUserProfile();
 
   const [
     cfgRes,
@@ -95,7 +95,7 @@ export default async function OpsPage() {
   return (
     <OpsClient
       initialData={{
-        authenticated,
+        currentUser,
         config: cfgRes.data as SimulationConfig,
         reconciliation: recRes.data as AccountingReconciliation,
         catalog: (catRes.data ?? []) as ProductCatalogItem[],

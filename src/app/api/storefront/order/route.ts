@@ -1,9 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getCurrentUserProfile } from "@/lib/auth";
 import { callSimEngine } from "@/lib/sim-client";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
+  const user = await getCurrentUserProfile();
+  if (!user) {
+    return NextResponse.json(
+      { ok: false, error: "Please sign in at /login to place a live counter order." },
+      { status: 401 }
+    );
+  }
+
   try {
     const body = await req.json();
     const customerName = String(body?.customer_name ?? "").trim();
@@ -27,13 +36,19 @@ export async function POST(req: NextRequest) {
     }));
 
     for (const it of items) {
-      if (!Number.isFinite(it.product_id) || it.product_id <= 0 || !Number.isFinite(it.quantity) || it.quantity <= 0 || it.quantity > 20) {
+      if (
+        !Number.isFinite(it.product_id) ||
+        it.product_id <= 0 ||
+        !Number.isFinite(it.quantity) ||
+        it.quantity <= 0 ||
+        it.quantity > 20
+      ) {
         return NextResponse.json({ error: "Invalid product or quantity in cart." }, { status: 400 });
       }
     }
 
     const result = await callSimEngine("place_manual_order", {
-      customer_name: customerName || "Walk-In Guest",
+      customer_name: customerName || user.display_name || "Walk-In Guest",
       channel,
       payment_method: paymentMethod,
       items,

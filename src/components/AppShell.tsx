@@ -1,20 +1,85 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Menu, X } from "lucide-react";
-import { SimulationConfig } from "@/lib/types";
+import { usePathname, useRouter } from "next/navigation";
+import { Menu, X, LogIn, LogOut } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import { AuthUserProfile, SimulationConfig } from "@/lib/types";
 import { formatSimDate, formatUsd } from "@/lib/format";
 
 interface AppShellProps {
   config: SimulationConfig | null;
+  initialUser?: AuthUserProfile | null;
   children: React.ReactNode;
 }
 
-export function AppShell({ config, children }: AppShellProps) {
+const ROLE_BADGE_MAP: Record<string, { label: string; cls: string }> = {
+  admin: { label: "ADMIN", cls: "bg-[#1C1714] text-[#F7F4EE]" },
+  manager: { label: "MGR", cls: "bg-[#235E45] text-white" },
+  member: { label: "MEMBER", cls: "bg-[#EFECE4] text-[#5C4B3E] border border-[#D8CEBE]" },
+};
+
+export function AppShell({ config, initialUser, children }: AppShellProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [user, setUser] = useState<AuthUserProfile | null>(initialUser ?? null);
+  const [signingOut, setSigningOut] = useState(false);
+
+  useEffect(() => {
+    if (initialUser !== undefined) {
+      setUser(initialUser);
+    }
+  }, [initialUser]);
+
+  useEffect(() => {
+    let active = true;
+    const syncUser = async () => {
+      try {
+        const res = await fetch("/api/ops/auth", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (active) setUser(data.user ?? null);
+      } catch {
+        // ignore transient errors
+      }
+    };
+
+    if (initialUser === undefined) {
+      syncUser();
+    }
+
+    const supabase = createClient();
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session) {
+        if (active) setUser(null);
+      } else {
+        syncUser();
+      }
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, [initialUser]);
+
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    try {
+      const supabase = createClient();
+      await supabase.auth.signOut();
+      setUser(null);
+      setMobileOpen(false);
+      router.refresh();
+    } finally {
+      setSigningOut(false);
+    }
+  };
+
   const simDay = config ? Number(config.current_sim_day) : 0;
   const simDate = config ? formatSimDate(config.sim_start_date, simDay) : "Jan 1, 2026";
   const isRunning = config?.status === "running";
@@ -49,6 +114,8 @@ export function AppShell({ config, children }: AppShellProps) {
       </span>
     </div>
   );
+
+  const badge = user ? ROLE_BADGE_MAP[user.role] ?? ROLE_BADGE_MAP.member : null;
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F7F4EE] text-[#1C1714] overflow-x-clip">
@@ -93,15 +160,44 @@ export function AppShell({ config, children }: AppShellProps) {
             })}
           </nav>
 
-          {/* Right: Cash Pill (Desktop) + Hamburger (Mobile) */}
+          {/* Right: Cash + Account + Hamburger */}
           <div className="flex items-center justify-end gap-2">
             {config && (
-              <div className="hidden md:flex items-center gap-2.5 px-3 py-1 border border-[#E2DACD] bg-[#EFECE4] text-xs font-mono tabular-nums whitespace-nowrap">
+              <div className="hidden xl:flex items-center gap-2 px-2.5 py-1 border border-[#E2DACD] bg-[#EFECE4] text-xs font-mono tabular-nums whitespace-nowrap">
                 <span className="text-[#5C4B3E]">CASH</span>
                 <span className="font-semibold text-[#1C1714]">
                   {formatUsd(config.cash_balance)}
                 </span>
               </div>
+            )}
+
+            {user && badge ? (
+              <div className="hidden md:flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 border border-[#E2DACD] bg-white text-xs font-mono whitespace-nowrap">
+                <span className="max-w-[96px] truncate font-medium text-[#1C1714]">
+                  {user.display_name}
+                </span>
+                <span className={`px-1.5 py-0.5 text-[10px] font-semibold ${badge.cls}`}>
+                  {badge.label}
+                </span>
+                <button
+                  type="button"
+                  disabled={signingOut}
+                  onClick={handleSignOut}
+                  title="Sign out"
+                  aria-label="Sign out"
+                  className="p-1 text-[#5C4B3E] hover:text-[#B5382A] transition-colors cursor-pointer"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : (
+              <Link
+                href={`/login?next=${encodeURIComponent(pathname || "/")}`}
+                className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#1C1714] bg-white text-xs font-mono uppercase tracking-wider text-[#1C1714] hover:bg-[#1C1714] hover:text-[#F7F4EE] transition-colors whitespace-nowrap"
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                Sign In
+              </Link>
             )}
 
             <button
@@ -138,6 +234,37 @@ export function AppShell({ config, children }: AppShellProps) {
                 );
               })}
             </nav>
+
+            <div className="px-4 py-3 border-t border-[#E2DACD] bg-white flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+              {user && badge ? (
+                <>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="truncate font-semibold text-[#1C1714]">{user.display_name}</span>
+                    <span className={`px-1.5 py-0.5 text-[10px] font-semibold ${badge.cls}`}>
+                      {badge.label}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={signingOut}
+                    onClick={handleSignOut}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 border border-[#E2DACD] text-[#B5382A]"
+                  >
+                    <LogOut className="h-3 w-3" />
+                    Sign Out
+                  </button>
+                </>
+              ) : (
+                <Link
+                  href={`/login?next=${encodeURIComponent(pathname || "/")}`}
+                  onClick={() => setMobileOpen(false)}
+                  className="w-full py-2 bg-[#1C1714] text-[#F7F4EE] text-center uppercase tracking-wider"
+                >
+                  Sign In / Register
+                </Link>
+              )}
+            </div>
+
             <div className="px-4 py-3 border-t border-[#E2DACD] bg-[#EFECE4]/70 flex flex-wrap items-center justify-between gap-2">
               {statusPill}
               {config && (

@@ -1,13 +1,14 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
+import Link from "next/link";
 import {
   Play,
   Pause,
   FastForward,
   RotateCcw,
   Lock,
-  Unlock,
+  LogIn,
   CheckCircle2,
   AlertTriangle,
   RefreshCw,
@@ -15,6 +16,7 @@ import {
 import { AppShell } from "./AppShell";
 import {
   AccountingReconciliation,
+  AuthUserProfile,
   BusinessEventRow,
   CustomerAgent,
   DailyMetricRow,
@@ -27,6 +29,7 @@ import {
   PromotionRow,
   SimulationConfig,
   SupplierOrderRow,
+  UserRole,
 } from "@/lib/types";
 import {
   formatNumber,
@@ -37,7 +40,7 @@ import {
 } from "@/lib/format";
 
 interface OpsInitialData {
-  authenticated: boolean;
+  currentUser: AuthUserProfile | null;
   config: SimulationConfig;
   reconciliation: AccountingReconciliation;
   catalog: ProductCatalogItem[];
@@ -56,10 +59,14 @@ interface OpsInitialData {
 }
 
 export function OpsClient({ initialData }: { initialData: OpsInitialData }) {
-  const [auth, setAuth] = useState(initialData.authenticated);
-  const [showUnlock, setShowUnlock] = useState(false);
-  const [passcode, setPasscode] = useState("");
-  const [authError, setAuthError] = useState<string | null>(null);
+  const [user, setUser] = useState<AuthUserProfile | null>(initialData.currentUser);
+  const canManage = !!user && (user.role === "admin" || user.role === "manager");
+  const isAdmin = user?.role === "admin";
+
+  const [teamUsers, setTeamUsers] = useState<AuthUserProfile[]>([]);
+  const [teamLoaded, setTeamLoaded] = useState(false);
+  const [teamMsg, setTeamMsg] = useState<string | null>(null);
+  const [roleUpdatingId, setRoleUpdatingId] = useState<string | null>(null);
 
   const [config, setConfig] = useState(initialData.config);
   const [reconciliation, setReconciliation] = useState(initialData.reconciliation);
@@ -78,7 +85,7 @@ export function OpsClient({ initialData }: { initialData: OpsInitialData }) {
   const [churnedCustCount, setChurnedCustCount] = useState(initialData.churned_customers_count);
 
   const [tab, setTab] = useState<
-    "orders" | "inventory" | "supply_waste" | "marketing" | "events_opex" | "customers" | "daily"
+    "orders" | "inventory" | "supply_waste" | "marketing" | "events_opex" | "customers" | "daily" | "team"
   >("orders");
   const [busyMsg, setBusyMsg] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -122,27 +129,49 @@ export function OpsClient({ initialData }: { initialData: OpsInitialData }) {
     return () => clearInterval(id);
   }, [config.status, refreshAll]);
 
-  const handleUnlock = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthError(null);
-    const res = await fetch("/api/ops/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ passcode }),
-    });
-    const data = await res.json();
-    if (!res.ok || !data.ok) {
-      setAuthError(data.error || "Invalid passcode");
-      return;
+  const loadTeamUsers = useCallback(async () => {
+    try {
+      const res = await fetch("/api/ops/users", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.ok && Array.isArray(data.users)) {
+        setTeamUsers(data.users);
+        setTeamLoaded(true);
+      }
+    } catch {
+      // ignore
     }
-    setAuth(true);
-    setPasscode("");
-    setShowUnlock(false);
-  };
+  }, []);
 
-  const handleLock = async () => {
-    await fetch("/api/ops/auth", { method: "DELETE" });
-    setAuth(false);
+  useEffect(() => {
+    if (isAdmin && !teamLoaded) {
+      loadTeamUsers();
+    }
+  }, [isAdmin, teamLoaded, loadTeamUsers]);
+
+  const handleRoleChange = async (userId: string, nextRole: UserRole) => {
+    setRoleUpdatingId(userId);
+    setTeamMsg(null);
+    setActionError(null);
+    try {
+      const res = await fetch("/api/ops/users", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user_id: userId, role: nextRole }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setActionError(data.error || "Failed to update role");
+        return;
+      }
+      setTeamUsers((prev) => prev.map((u) => (u.id === userId ? data.user : u)));
+      if (user && userId === user.id) {
+        setUser(data.user);
+      }
+      setTeamMsg(`Updated ${data.user.display_name} to ${data.user.role.toUpperCase()}.`);
+    } finally {
+      setRoleUpdatingId(null);
+    }
   };
 
   const runSimAction = async (label: string, payload: Record<string, unknown>) => {
@@ -156,7 +185,7 @@ export function OpsClient({ initialData }: { initialData: OpsInitialData }) {
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
-        if (res.status === 401) setAuth(false);
+        if (res.status === 401) setUser(null);
         setActionError(data.error || "Command failed");
         return false;
       }
@@ -192,7 +221,7 @@ export function OpsClient({ initialData }: { initialData: OpsInitialData }) {
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
-        if (res.status === 401) setAuth(false);
+        if (res.status === 401) setUser(null);
         setActionError(data.error || "Batch simulation failed");
         break;
       }
@@ -239,7 +268,7 @@ export function OpsClient({ initialData }: { initialData: OpsInitialData }) {
   }
 
   return (
-    <AppShell config={config}>
+    <AppShell config={config} initialUser={user}>
       {/* Simulation Control Ribbon */}
       <section className="border-b border-[#E2DACD] bg-[#EFECE4]/70">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
@@ -256,15 +285,19 @@ export function OpsClient({ initialData }: { initialData: OpsInitialData }) {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {!auth ? (
-                <button
-                  type="button"
-                  onClick={() => setShowUnlock((v) => !v)}
+              {!user ? (
+                <Link
+                  href="/login?next=/ops"
                   className="inline-flex items-center gap-2 px-4 py-2 bg-[#1C1714] text-[#F7F4EE] text-xs font-mono uppercase tracking-wider hover:bg-[#B45F24] transition-colors"
                 >
-                  <Lock className="h-3.5 w-3.5" />
-                  Unlock Controls
-                </button>
+                  <LogIn className="h-3.5 w-3.5" />
+                  Sign In to Manage
+                </Link>
+              ) : !canManage ? (
+                <div className="inline-flex items-center gap-2 px-3 py-2 border border-[#E2DACD] bg-white text-xs font-mono text-[#5C4B3E]">
+                  <Lock className="h-3.5 w-3.5 text-[#B45F24]" />
+                  Member (Read-Only · Ask Admin for Manager access)
+                </div>
               ) : (
                 <>
                   <button
@@ -340,39 +373,32 @@ export function OpsClient({ initialData }: { initialData: OpsInitialData }) {
                     +30 Days
                   </button>
 
-                  <div className="flex items-center border border-[#E2DACD] bg-white">
-                    <input
-                      type="number"
-                      value={seedInput}
-                      onChange={(e) => setSeedInput(e.target.value)}
-                      className="w-24 px-2 py-1.5 text-xs font-mono focus:outline-none"
-                      aria-label="Deterministic seed"
-                    />
-                    <button
-                      type="button"
-                      disabled={!!busyMsg}
-                      onClick={() => {
-                        if (window.confirm("Reset simulation back to Day 0 with this seed?")) {
-                          runSimAction("Resetting simulation...", {
-                            action: "reset_simulation",
-                            seed: Number(seedInput) || 20260101,
-                          });
-                        }
-                      }}
-                      className="px-2.5 py-2 text-xs font-mono uppercase text-[#B5382A] border-l border-[#E2DACD] hover:bg-[#B5382A]/10 inline-flex items-center gap-1"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" /> Reset
-                    </button>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleLock}
-                    title="Lock Operations Controls"
-                    className="p-2 border border-[#E2DACD] bg-white text-[#5C4B3E] hover:text-[#1C1714]"
-                  >
-                    <Unlock className="h-3.5 w-3.5" />
-                  </button>
+                  {isAdmin && (
+                    <div className="flex items-center border border-[#E2DACD] bg-white">
+                      <input
+                        type="number"
+                        value={seedInput}
+                        onChange={(e) => setSeedInput(e.target.value)}
+                        className="w-24 px-2 py-1.5 text-xs font-mono focus:outline-none"
+                        aria-label="Deterministic seed"
+                      />
+                      <button
+                        type="button"
+                        disabled={!!busyMsg}
+                        onClick={() => {
+                          if (window.confirm("Reset simulation back to Day 0 with this seed?")) {
+                            runSimAction("Resetting simulation...", {
+                              action: "reset_simulation",
+                              seed: Number(seedInput) || 20260101,
+                            });
+                          }
+                        }}
+                        className="px-2.5 py-2 text-xs font-mono uppercase text-[#B5382A] border-l border-[#E2DACD] hover:bg-[#B5382A]/10 inline-flex items-center gap-1"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" /> Reset
+                      </button>
+                    </div>
+                  )}
                 </>
               )}
 
@@ -386,32 +412,6 @@ export function OpsClient({ initialData }: { initialData: OpsInitialData }) {
               </button>
             </div>
           </div>
-
-          {showUnlock && !auth && (
-            <form
-              onSubmit={handleUnlock}
-              className="mt-4 p-4 bg-white border border-[#E2DACD] flex flex-wrap items-center gap-3"
-            >
-              <span className="text-xs font-mono uppercase tracking-wider text-[#5C4B3E]">
-                Ops Passcode:
-              </span>
-              <input
-                type="password"
-                value={passcode}
-                onChange={(e) => setPasscode(e.target.value)}
-                placeholder="Enter passcode"
-                className="px-3 py-1.5 text-sm border border-[#E2DACD] bg-[#F7F4EE] focus:outline-none focus:border-[#1C1714]"
-                autoFocus
-              />
-              <button
-                type="submit"
-                className="px-4 py-1.5 bg-[#1C1714] text-white text-xs font-mono uppercase tracking-wider"
-              >
-                Authenticate
-              </button>
-              {authError && <span className="text-xs text-[#B5382A]">{authError}</span>}
-            </form>
-          )}
 
           {(busyMsg || actionError) && (
             <div className="mt-3 text-xs font-mono flex items-center gap-2">
@@ -584,6 +584,7 @@ export function OpsClient({ initialData }: { initialData: OpsInitialData }) {
                 ["events_opex", `Events & OpEx (${businessEvents.length})`],
                 ["customers", `Customers (${activeCusts + churnedCusts})`],
                 ["daily", `Daily P&L (${dailyMetrics.length}d)`],
+                ...(isAdmin ? ([["team", `Team & Roles (${teamUsers.length})`]] as const) : []),
               ] as const
             ).map(([key, label]) => (
               <button
@@ -1185,6 +1186,49 @@ export function OpsClient({ initialData }: { initialData: OpsInitialData }) {
                       );
                     })
                   )}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {tab === "team" && isAdmin && (
+            <div className="bg-white border-x border-b border-[#E2DACD] overflow-x-auto">
+              <div className="px-4 py-3 border-b border-[#E2DACD] bg-[#F7F4EE]/70 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-[#5C4B3E]">
+                  Promote registered friends to <strong>Manager</strong> so they can run simulations &amp; decisions (Reset stays Admin-only).
+                </span>
+                {teamMsg && <span className="font-mono text-[#235E45]">{teamMsg}</span>}
+              </div>
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-[#E2DACD] font-mono uppercase text-[#5C4B3E]">
+                    <th className="py-3 px-4">Display Name</th>
+                    <th className="py-3 px-3">Email</th>
+                    <th className="py-3 px-3">Current Role</th>
+                    <th className="py-3 px-4 text-right">Change Role</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#EFECE4]">
+                  {teamUsers.map((u) => (
+                    <tr key={u.id} className="hover:bg-[#F7F4EE]/60">
+                      <td className="py-2.5 px-4 font-medium text-[#1C1714]">{u.display_name}</td>
+                      <td className="py-2.5 px-3 font-mono text-[#5C4B3E]">{u.email}</td>
+                      <td className="py-2.5 px-3 font-mono uppercase font-semibold">{u.role}</td>
+                      <td className="py-2.5 px-4 text-right">
+                        <select
+                          aria-label={`Role for ${u.email}`}
+                          disabled={roleUpdatingId === u.id}
+                          value={u.role}
+                          onChange={(e) => handleRoleChange(u.id, e.target.value as UserRole)}
+                          className="px-2.5 py-1 text-xs font-mono border border-[#E2DACD] bg-white"
+                        >
+                          <option value="member">member</option>
+                          <option value="manager">manager</option>
+                          <option value="admin">admin</option>
+                        </select>
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>

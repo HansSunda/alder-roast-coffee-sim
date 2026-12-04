@@ -2,9 +2,10 @@
 
 import { useState, useCallback } from "react";
 import Link from "next/link";
-import { Lock, FastForward, CheckCircle2, AlertCircle, SlidersHorizontal } from "lucide-react";
+import { Lock, LogIn, FastForward, CheckCircle2, AlertCircle, SlidersHorizontal } from "lucide-react";
 import { AppShell } from "./AppShell";
 import {
+  AuthUserProfile,
   IngredientWithSupplier,
   ManagementDecisionImpactRow,
   ProductCatalogItem,
@@ -24,7 +25,7 @@ interface SupplierOption {
 
 interface DecisionsProps {
   initialData: {
-    authenticated: boolean;
+    currentUser: AuthUserProfile | null;
     config: SimulationConfig;
     decisions: ManagementDecisionImpactRow[];
     products: ProductCatalogItem[];
@@ -35,10 +36,8 @@ interface DecisionsProps {
 }
 
 export function DecisionsClient({ initialData }: DecisionsProps) {
-  const [auth, setAuth] = useState(initialData.authenticated);
-  const [showUnlock, setShowUnlock] = useState(false);
-  const [passcode, setPasscode] = useState("");
-  const [authError, setAuthError] = useState<string | null>(null);
+  const [user, setUser] = useState<AuthUserProfile | null>(initialData.currentUser);
+  const canManage = !!user && (user.role === "admin" || user.role === "manager");
 
   const [config, setConfig] = useState(initialData.config);
   const [decisions, setDecisions] = useState(initialData.decisions);
@@ -101,24 +100,6 @@ export function DecisionsClient({ initialData }: DecisionsProps) {
     }
   }, []);
 
-  const handleUnlock = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthError(null);
-    const res = await fetch("/api/ops/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ passcode }),
-    });
-    const data = await res.json();
-    if (!res.ok || !data.ok) {
-      setAuthError(data.error || "Invalid passcode");
-      return;
-    }
-    setAuth(true);
-    setPasscode("");
-    setShowUnlock(false);
-  };
-
   const submitDecision = async (decision_type: string, payload: Record<string, unknown>, rationale: string) => {
     setBusyMsg("Applying decision...");
     setFeedback(null);
@@ -130,7 +111,7 @@ export function DecisionsClient({ initialData }: DecisionsProps) {
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
-        if (res.status === 401) setAuth(false);
+        if (res.status === 401) setUser(null);
         setFeedback({ type: "err", msg: data.error || "Failed to apply decision" });
         return;
       }
@@ -168,7 +149,7 @@ export function DecisionsClient({ initialData }: DecisionsProps) {
   const selectedIng = ingredients.find((i) => String(i.id) === ingId);
 
   return (
-    <AppShell config={config}>
+    <AppShell config={config} initialUser={user}>
       <section className="border-b border-[#E2DACD] bg-[#EFECE4]/70">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -185,14 +166,17 @@ export function DecisionsClient({ initialData }: DecisionsProps) {
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
-              {!auth ? (
-                <button
-                  type="button"
-                  onClick={() => setShowUnlock((v) => !v)}
+              {!user ? (
+                <Link
+                  href="/login?next=/decisions"
                   className="inline-flex items-center gap-2 px-4 py-2 bg-[#1C1714] text-[#F7F4EE] text-xs font-mono uppercase tracking-wider hover:bg-[#B45F24]"
                 >
-                  <Lock className="h-3.5 w-3.5" /> Unlock Decisions
-                </button>
+                  <LogIn className="h-3.5 w-3.5" /> Sign In to Edit
+                </Link>
+              ) : !canManage ? (
+                <div className="inline-flex items-center gap-2 px-3 py-2 border border-[#E2DACD] bg-white text-xs font-mono text-[#5C4B3E]">
+                  <Lock className="h-3.5 w-3.5 text-[#B45F24]" /> Member (Read-Only)
+                </div>
               ) : (
                 <>
                   <button
@@ -221,24 +205,6 @@ export function DecisionsClient({ initialData }: DecisionsProps) {
               </Link>
             </div>
           </div>
-
-          {showUnlock && !auth && (
-            <form onSubmit={handleUnlock} className="mt-4 p-4 bg-white border border-[#E2DACD] flex flex-wrap items-center gap-3">
-              <span className="text-xs font-mono uppercase text-[#5C4B3E]">Ops Passcode:</span>
-              <input
-                type="password"
-                value={passcode}
-                onChange={(e) => setPasscode(e.target.value)}
-                placeholder="Enter passcode"
-                className="px-3 py-1.5 text-sm border border-[#E2DACD] bg-[#F7F4EE]"
-                autoFocus
-              />
-              <button type="submit" className="px-4 py-1.5 bg-[#1C1714] text-white text-xs font-mono uppercase">
-                Authenticate
-              </button>
-              {authError && <span className="text-xs text-[#B5382A]">{authError}</span>}
-            </form>
-          )}
 
           {(busyMsg || feedback) && (
             <div className="mt-3 flex items-center gap-2 text-xs font-mono">
@@ -286,9 +252,19 @@ export function DecisionsClient({ initialData }: DecisionsProps) {
           </div>
 
           <div className="p-6">
-            {!auth && (
+            {!canManage && (
               <div className="mb-4 p-3 border border-[#B45F24]/30 bg-[#B45F24]/5 text-xs font-mono text-[#B45F24]">
-                Controls are locked (read-only). Click <strong>Unlock Decisions</strong> above with passcode <code>roast-ops-2026</code> to commit changes.
+                {!user ? (
+                  <>
+                    Controls are locked (read-only).{" "}
+                    <Link href="/login?next=/decisions" className="underline font-semibold">
+                      Sign in with a Manager or Admin account
+                    </Link>{" "}
+                    to commit changes.
+                  </>
+                ) : (
+                  "Signed in as Member (read-only). Ask an Admin in Operations to promote your account to Manager."
+                )}
               </div>
             )}
 
@@ -327,7 +303,7 @@ export function DecisionsClient({ initialData }: DecisionsProps) {
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
-                      disabled={!auth || !!busyMsg}
+                      disabled={!canManage || !!busyMsg}
                       onClick={() => submitDecision("change_price", { product_id: Number(priceProdId), new_price: Number(newPrice) }, priceRationale)}
                       className="px-4 py-2 bg-[#1C1714] text-white text-xs font-mono uppercase disabled:opacity-40"
                     >
@@ -339,7 +315,7 @@ export function DecisionsClient({ initialData }: DecisionsProps) {
                       return (
                         <button
                           type="button"
-                          disabled={!auth || !!busyMsg}
+                          disabled={!canManage || !!busyMsg}
                           onClick={() => submitDecision("toggle_product", { product_id: p.id, is_active: !p.is_active }, priceRationale || "Catalog rationalization")}
                           className="px-4 py-2 border border-[#B5382A] text-[#B5382A] text-xs font-mono uppercase disabled:opacity-40"
                         >
@@ -396,7 +372,7 @@ export function DecisionsClient({ initialData }: DecisionsProps) {
                   </div>
                   <button
                     type="button"
-                    disabled={!auth || !!busyMsg}
+                    disabled={!canManage || !!busyMsg}
                     onClick={() =>
                       submitDecision(
                         "introduce_product",
@@ -478,7 +454,7 @@ export function DecisionsClient({ initialData }: DecisionsProps) {
                 </div>
                 <button
                   type="button"
-                  disabled={!auth || !!busyMsg}
+                  disabled={!canManage || !!busyMsg}
                   onClick={() =>
                     submitDecision(
                       "update_inventory_policy",
@@ -550,7 +526,7 @@ export function DecisionsClient({ initialData }: DecisionsProps) {
                   </div>
                   <button
                     type="button"
-                    disabled={!auth || !!busyMsg}
+                    disabled={!canManage || !!busyMsg}
                     onClick={() =>
                       submitDecision(
                         "create_promotion",
@@ -589,7 +565,7 @@ export function DecisionsClient({ initialData }: DecisionsProps) {
                         <div className="flex gap-1.5 shrink-0">
                           <button
                             type="button"
-                            disabled={!auth || !!busyMsg}
+                            disabled={!canManage || !!busyMsg}
                             onClick={() =>
                               submitDecision(
                                 "update_promotion",
@@ -603,7 +579,7 @@ export function DecisionsClient({ initialData }: DecisionsProps) {
                           </button>
                           <button
                             type="button"
-                            disabled={!auth || !!busyMsg}
+                            disabled={!canManage || !!busyMsg}
                             onClick={() =>
                               submitDecision(
                                 "update_promotion",
@@ -645,7 +621,7 @@ export function DecisionsClient({ initialData }: DecisionsProps) {
                 </div>
                 <button
                   type="button"
-                  disabled={!auth || !!busyMsg}
+                  disabled={!canManage || !!busyMsg}
                   onClick={() =>
                     submitDecision(
                       "modify_operating_hours",
@@ -704,6 +680,7 @@ export function DecisionsClient({ initialData }: DecisionsProps) {
                         <div className="font-medium text-[#1C1714]">{d.summary}</div>
                         <div className="text-[11px] font-mono text-[#5C4B3E]">
                           {d.decision_type}
+                          {d.actor_email ? ` · By ${d.actor_email}` : ""}
                           {d.rationale ? ` · "${d.rationale}"` : ""}
                         </div>
                       </td>

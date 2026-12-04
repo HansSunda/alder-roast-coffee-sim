@@ -276,6 +276,17 @@ export interface ManagementDecisionImpactRow {
   after_avg_waste: number;
   before_avg_net_profit: number;
   after_avg_net_profit: number;
+  actor_email?: string | null;
+}
+
+export type UserRole = "admin" | "manager" | "member";
+
+export interface AuthUserProfile {
+  id: string;
+  email: string;
+  display_name: string;
+  role: UserRole;
+  created_at?: string;
 }
 
 export interface StorefrontFeedOrder {

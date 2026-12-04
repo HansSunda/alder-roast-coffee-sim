@@ -2,11 +2,12 @@
 
 import { useState, useCallback, useEffect } from "react";
 import Link from "next/link";
-import { ShoppingBag, Plus, Minus, CheckCircle2, AlertCircle, RefreshCw } from "lucide-react";
+import { ShoppingBag, Plus, Minus, CheckCircle2, AlertCircle, RefreshCw, LogIn } from "lucide-react";
 import { AppShell } from "./AppShell";
 import { CafeDigitalTwin } from "./CafeDigitalTwin";
 import {
   AccountingReconciliation,
+  AuthUserProfile,
   DailyMetricRow,
   ManualOrderVisualSignal,
   ProductCatalogItem,
@@ -35,16 +36,18 @@ interface Receipt {
 export function StorefrontClient({
   initialState,
   initialFeed,
+  initialUser,
 }: {
   initialState: StorefrontState;
   initialFeed: StorefrontLiveFeed;
+  initialUser: AuthUserProfile | null;
 }) {
   const [state, setState] = useState<StorefrontState>(initialState);
   const [liveFeed, setLiveFeed] = useState<StorefrontLiveFeed>(initialFeed);
   const [manualOrderSignal, setManualOrderSignal] = useState<ManualOrderVisualSignal | null>(null);
   const [category, setCategory] = useState<"all" | "coffee" | "non_coffee" | "food">("all");
   const [cart, setCart] = useState<Record<number, number>>({});
-  const [customerName, setCustomerName] = useState("Walk-In Guest");
+  const [customerName, setCustomerName] = useState(initialUser?.display_name || "Walk-In Guest");
   const [channel, setChannel] = useState<"walk_in" | "web_pickup">("web_pickup");
   const [paymentMethod, setPaymentMethod] = useState<"card" | "digital_wallet" | "cash">("card");
   const [submitting, setSubmitting] = useState(false);
@@ -170,7 +173,7 @@ export function StorefrontClient({
   const simDateLabel = formatSimDate(config.sim_start_date, Number(config.current_sim_day));
 
   return (
-    <AppShell config={config}>
+    <AppShell config={config} initialUser={initialUser}>
       {/* Editorial Roastery Header + Option A Pixel Digital Twin */}
       <section className="border-b border-[#E2DACD] bg-[#EFECE4]/60">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-9">
@@ -490,13 +493,23 @@ export function StorefrontClient({
                   </div>
                 </div>
 
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="w-full py-3 bg-[#1C1714] text-[#F7F4EE] text-xs font-mono uppercase tracking-[0.14em] hover:bg-[#B45F24] disabled:opacity-50 transition-colors"
-                >
-                  {submitting ? "Processing Order..." : `Place Live Order · ${formatUsd(cartTotal)}`}
-                </button>
+                {initialUser ? (
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="w-full py-3 bg-[#1C1714] text-[#F7F4EE] text-xs font-mono uppercase tracking-[0.14em] hover:bg-[#B45F24] disabled:opacity-50 transition-colors cursor-pointer"
+                  >
+                    {submitting ? "Processing Order..." : `Place Live Order · ${formatUsd(cartTotal)}`}
+                  </button>
+                ) : (
+                  <Link
+                    href="/login?next=/"
+                    className="w-full py-3 bg-[#1C1714] text-[#F7F4EE] text-xs font-mono uppercase tracking-[0.14em] hover:bg-[#B45F24] transition-colors inline-flex items-center justify-center gap-2"
+                  >
+                    <LogIn className="h-3.5 w-3.5" />
+                    Sign In / Register to Place Order
+                  </Link>
+                )}
               </form>
             )}
           </aside>

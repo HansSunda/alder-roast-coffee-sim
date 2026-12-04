@@ -1,5 +1,5 @@
 import { getPublicSupabase } from "@/lib/supabase";
-import { isOpsAuthenticated } from "@/lib/ops-auth";
+import { getCurrentUserProfile } from "@/lib/auth";
 import { DecisionsClient } from "@/components/DecisionsClient";
 import {
   IngredientWithSupplier,
@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 export default async function DecisionsPage() {
   const supabase = getPublicSupabase();
-  const authenticated = await isOpsAuthenticated();
+  const currentUser = await getCurrentUserProfile();
 
   const [cfgRes, decRes, prodRes, ingRes, supRes, promoRes] = await Promise.all([
     supabase.from("simulation_config").select("*").eq("id", 1).single(),
@@ -27,7 +27,7 @@ export default async function DecisionsPage() {
   return (
     <DecisionsClient
       initialData={{
-        authenticated,
+        currentUser,
         config: cfgRes.data as SimulationConfig,
         decisions: (decRes.data ?? []) as ManagementDecisionImpactRow[],
         products: (prodRes.data ?? []) as ProductCatalogItem[],

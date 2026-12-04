@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getPublicSupabase } from "@/lib/supabase";
-import { isOpsAuthenticated } from "@/lib/ops-auth";
+import { canManageOps, getCurrentUserProfile } from "@/lib/auth";
 import { callSimEngine } from "@/lib/sim-client";
 
 export const dynamic = "force-dynamic";
@@ -46,11 +46,17 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const authed = await isOpsAuthenticated();
-  if (!authed) {
+  const user = await getCurrentUserProfile();
+  if (!user) {
     return NextResponse.json(
-      { ok: false, error: "Management decisions require Ops unlock passcode." },
+      { ok: false, error: "Sign in required to apply management decisions." },
       { status: 401 }
+    );
+  }
+  if (!canManageOps(user)) {
+    return NextResponse.json(
+      { ok: false, error: "Manager or Admin role required to commit business decisions." },
+      { status: 403 }
     );
   }
 
@@ -61,9 +67,20 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "Unsupported decision_type." }, { status: 400 });
     }
 
+    const rawPayload =
+      body?.payload && typeof body.payload === "object" && !Array.isArray(body.payload)
+        ? { ...(body.payload as Record<string, unknown>) }
+        : {};
+    delete rawPayload._actor_user_id;
+    delete rawPayload._actor_email;
+
     const result = await callSimEngine("apply_decision", {
       decision_type: decisionType,
-      payload: body?.payload ?? {},
+      payload: {
+        ...rawPayload,
+        _actor_user_id: user.id,
+        _actor_email: user.email,
+      },
       rationale: String(body?.rationale ?? ""),
     });
 
